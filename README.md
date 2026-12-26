@@ -51,6 +51,7 @@ git push -u origin main
 ```
 public/logo.png               # 網站圖示
 src/App.tsx                   # 100 指令 + UI + 複製邏輯
+math/index.html               # 互動數學概念頁（獨立單檔，網址為 /math/）
 .github/workflows/deploy.yml  # GitHub Actions 部署設定
 ```
 

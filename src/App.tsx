@@ -1511,6 +1511,7 @@ export default function App() {
           <p className="subtitle">
             <span className="whitespace-nowrap">分類搜尋 ·</span> <span className="whitespace-nowrap">一鍵複製 ·</span> <span className="whitespace-nowrap">直接貼上就能用</span>
           </p>
+          <a className="math-link" href="./math/">互動數學頁：動手看數學</a>
         </div>
         <button
           type="button"

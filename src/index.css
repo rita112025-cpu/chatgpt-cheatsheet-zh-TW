@@ -112,6 +112,20 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 }
 @media (min-width: 640px) { .subtitle { font-size: 15px; letter-spacing: 0.08em; } }
 
+.math-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.math-link:hover { text-decoration-thickness: 2px; }
+
 .icon-btn {
   flex: none;
   align-self: flex-start;

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef, type KeyboardEvent } from 'react';
+import Morph from './Morph';
 
 type Command = {
   id: number;
@@ -1307,7 +1308,7 @@ R - Reverse 翻轉
 const CN_NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 const COPIED_KEY = "cheatsheet-copied-ids";
 
-// 【】是要替換的地方，印成填空框
+// 【】是要替換的地方，標成填空框
 function renderTemplate(text: string) {
   return text.split(/(【[^】]*】)/g).map((part, i) =>
     part.startsWith("【") && part.endsWith("】")
@@ -1339,6 +1340,16 @@ const Icon = {
       <path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M4.2 15.8l1.7-1.7M14.1 5.9l1.7-1.7" strokeLinecap="square" />
     </svg>
   ),
+  pause: (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
+      <path d="M5 4h3.4v12H5zM11.6 4H15v12h-3.4z" />
+    </svg>
+  ),
+  play: (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
+      <path d="M6 3.5v13l10.5-6.5z" />
+    </svg>
+  ),
   moon: (
     <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
       <path d="M15.8 12.6A6.6 6.6 0 0 1 7.4 4.2a6.6 6.6 0 1 0 8.4 8.4Z" />
@@ -1346,11 +1357,21 @@ const Icon = {
   ),
 };
 
+// 依實際排版行數設定步數，讓模板一行一行露出（每行 45ms，最長 0.9 秒）
+function revealLines(el: HTMLDivElement | null) {
+  if (!el || el.style.getPropertyValue("--lines")) return;
+  const lines = Math.max(1, Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)));
+  el.style.setProperty("--lines", String(lines));
+  el.style.setProperty("--reveal", `${Math.min(900, lines * 45)}ms`);
+}
+
 export default function App() {
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState<number | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [playing, setPlaying] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [failedId, setFailedId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ msg: string; hint: string; ok: boolean } | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [copiedIds, setCopiedIds] = useState<number[]>(() => {
@@ -1370,7 +1391,7 @@ export default function App() {
   // 讓 html 底色跟著主題，避免手機回彈捲動露出別的顏色
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", theme === "dark" ? "#000000" : "#ffffff"));
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", theme === "dark" ? "#0d0e14" : "#f6f7f0"));
   }, [theme]);
 
   useEffect(() => {
@@ -1435,6 +1456,7 @@ export default function App() {
 
   const handleCopy = async (cmd: Command) => {
     const showSuccess = () => {
+      setFailedId(null);
       setCopiedId(cmd.id);
       setCopiedIds(ids => ids.includes(cmd.id) ? ids : [...ids, cmd.id]);
       showToast({ msg: `已複製 ${cmd.slash}`, hint: "到 ChatGPT 貼上，再把【】換成你的內容", ok: true }, 2600);
@@ -1443,6 +1465,8 @@ export default function App() {
     const showFail = () => {
       showToast({ msg: "複製失敗", hint: "已展開模板，請手動選取文字後複製", ok: false }, 4000);
       setExpandedId(cmd.id);
+      setFailedId(cmd.id);
+      setTimeout(() => setFailedId(current => current === cmd.id ? null : current), 1800);
     };
     try {
       await navigator.clipboard.writeText(cmd.template);
@@ -1497,13 +1521,10 @@ export default function App() {
 
   return (
     <div className="menu" data-theme={theme}>
-      {/* 店招 */}
+      {/* 頁首：變形圖形＋標題 */}
       <header className="wrap masthead">
-        <div className="seal" aria-hidden="true">
-          <span className="seal-num">100</span>
-          <span className="seal-unit">道</span>
-        </div>
-        <div className="min-w-0 flex-1">
+        <Morph playing={playing} />
+        <div className="head-text">
           <h1 className="title">
             <span className="whitespace-nowrap">100個最好用的</span> <span className="whitespace-nowrap">ChatGPT 指令大全</span>
           </h1>
@@ -1513,14 +1534,24 @@ export default function App() {
           </p>
           <a className="math-link" href="./math/">互動數學頁：動手看數學</a>
         </div>
-        <button
-          type="button"
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="icon-btn"
-          aria-label={isDark ? "切換為淺色" : "切換為深色"}
-        >
-          {isDark ? Icon.sun : Icon.moon}
-        </button>
+        <div className="head-actions">
+          <button
+            type="button"
+            onClick={() => setTheme(isDark ? "light" : "dark")}
+            className="icon-btn"
+            aria-label={isDark ? "切換為淺色" : "切換為深色"}
+          >
+            {isDark ? Icon.sun : Icon.moon}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlaying(p => !p)}
+            className="icon-btn"
+            aria-label={playing ? "暫停圖形動畫" : "播放圖形動畫"}
+          >
+            {playing ? Icon.pause : Icon.play}
+          </button>
+        </div>
       </header>
 
       {/* 搜尋 + 分區索引：一起固定在頂端 */}
@@ -1626,7 +1657,7 @@ export default function App() {
                           </button>
                           <button
                             type="button"
-                            className={`box ${justCopied ? "is-ticked" : ""}`}
+                            className={`box ${justCopied ? "is-ticked" : failedId === cmd.id ? "is-failed" : ""}`}
                             onClick={() => handleCopy(cmd)}
                             aria-label={`複製「${cmd.title}」模板`}
                           >
@@ -1637,9 +1668,9 @@ export default function App() {
                         {isOpen && (
                           <div id={`prompt-template-${cmd.id}`} className="ticket">
                             <p className="ticket-note"><span className="blank">【】</span> 框起來的地方，換成你自己的內容</p>
-                            <div className="ticket-body">{renderTemplate(cmd.template)}</div>
+                            <div ref={revealLines} className="ticket-body">{renderTemplate(cmd.template)}</div>
                             <div className="ticket-actions">
-                              <button type="button" className="btn-ink" onClick={() => handleCopy(cmd)}>
+                              <button type="button" className={`btn-ink ${justCopied ? "is-copied" : ""}`} onClick={() => handleCopy(cmd)}>
                                 {justCopied ? "已複製" : "複製這道模板"}
                               </button>
                               <button type="button" className="btn-line" onClick={() => toggleExpanded(cmd.id)}>收合</button>
